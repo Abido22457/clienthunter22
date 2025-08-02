@@ -1,0 +1,189 @@
+
+  "name": "AI Video Manual Trigger",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "number": [
+            {
+              "name": "video_count",
+              "value": 1
+            }
+          ]
+        }
+      },
+      "id": "2",
+      "name": "Set Video Count",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const count = $json[\"video_count\"] || 1;\nconst items = [];\nfor (let i = 0; i < count; i++) {\n  items.push({ json: { index: i+1 } });\n}\nreturn items;"
+      },
+      "id": "3",
+      "name": "Loop Videos",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.trendanalyzer.ai/analyze?topic=latest",
+        "method": "GET",
+        "headerParametersUi": {
+          "parameter": [
+            { "name": "Authorization", "value": "Bearer {{$env.TREND_API_KEY}}" }
+          ]
+        }
+      },
+      "id": "4",
+      "name": "Trend Analysis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "operation": "chat",
+        "model": "gpt-4",
+        "messages": [
+          { "role": "system", "content": "أنت كاتب سكربت فيديو محترف." },
+          { "role": "user", "content": "أنشئ سكربت فيديو قصير عن الترند التالي: {{$json[\"body\"][\"top_trend\"]}}" }
+        ]
+      },
+      "id": "5",
+      "name": "OpenAI Script",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.elevenlabs.io/v1/text-to-speech/{{$env.ELEVENLABS_VOICE_ID}}",
+        "method": "POST",
+        "sendBody": true,
+        "jsonBody": true,
+        "headerParametersUi": {
+          "parameter": [
+            { "name": "xi-api-key", "value": "{{$env.ELEVENLABS_API_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "bodyParametersUi": {
+          "parameter": [
+            { "name": "text", "value": "={{$json[\"choices\"][0][\"message\"][\"content\"]}}" },
+            { "name": "voice_settings", "value": "{\"stability\":0.6,\"similarity_boost\":0.7}" }
+          ]
+        }
+      },
+      "id": "6",
+      "name": "ElevenLabs Voice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.pexels.com/v1/search?query={{$node[\"Trend Analysis\"].json[\"body\"][\"top_trend\"]}}&per_page=3",
+        "method": "GET",
+        "headerParametersUi": {
+          "parameter": [
+            { "name": "Authorization", "value": "{{$env.PEXELS_API_KEY}}" }
+          ]
+        }
+      },
+      "id": "7",
+      "name": "Pexels Media",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1450, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://open.capcutapi.com/v1/video/create",
+        "method": "POST",
+        "sendBody": true,
+        "jsonBody": true,
+        "headerParametersUi": {
+          "parameter": [
+            { "name": "Authorization", "value": "Bearer {{$env.CAPCUT_API_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "bodyParametersUi": {
+          "parameter": [
+            { "name": "images", "value": "[\"={{$json[\"body\"][\"photos\"][0][\"src\"][\"original\"]}}\"]" },
+            { "name": "audio", "value": "={{$node[\"ElevenLabs Voice\"].json[\"body\"][\"audio_url\"]}}" },
+            { "name": "music", "value": "={{$node[\"Trend Analysis\"].json[\"body\"][\"trending_music_url\"]}}" },
+            { "name": "effects", "value": "cinematic,zoom" },
+            { "name": "aspect_ratio", "value": "9:16" }
+          ]
+        }
+      },
+      "id": "8",
+      "name": "CapCut Create Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1650, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.videoenhancer.ai/enhance",
+        "method": "POST",
+        "sendBody": true,
+        "jsonBody": true,
+        "headerParametersUi": {
+          "parameter": [
+            { "name": "Authorization", "value": "Bearer {{$env.VIDEO_ENHANCER_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "bodyParametersUi": {
+          "parameter": [
+            { "name": "video_url", "value": "={{$json[\"body\"][\"video_url\"]}}" },
+            { "name": "enhancements", "value": "[\"upscale_4k\",\"color_correction\",\"denoise\"]" }
+          ]
+        }
+      },
+      "id": "9",
+      "name": "Video Enhancer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1850, 300]
+    },
+    {
+      "parameters": {
+        "chatId": "={{$env.TELEGRAM_CHAT_ID}}",
+        "additionalFields": {
+          "file": "={{$json[\"body\"][\"video_url\"]}}"
+        }
+      },
+      "id": "10",
+      "name": "Telegram Send Video",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [2050, 300]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": { "main": [[{ "node": "Set Video Count", "type": "main", "index": 0 }]] },
+    "Set Video Count": { "main": [[{ "node": "Loop Videos", "type": "main", "index": 0 }]] },
+    "Loop Videos": { "main": [[{ "node": "Trend Analysis", "type": "main", "index": 0 }]] },
+    "Trend Analysis": { "main": [[{ "node": "OpenAI Script", "type": "main", "index": 0 }]] },
+    "OpenAI Script": { "main": [[{ "node": "ElevenLabs Voice", "type": "main", "index": 0 }]] },
+    "ElevenLabs Voice": { "main": [[{ "node": "Pexels Media", "type": "main", "index": 0 }]] },
+    "Pexels Media": { "main": [[{ "node": "CapCut Create Video", "type": "main", "index": 0 }]] },
+    "CapCut Create Video": { "main": [[{ "node": "Video Enhancer", "type": "main", "index": 0 }]] },
+    "Video Enhancer": { "main": [[{ "node": "Telegram Send Video", "type": "main", "index": 0 }]] }
+  }
+}
